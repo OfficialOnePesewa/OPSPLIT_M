@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OPSPLIT_M</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.2/jszip.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f3f8;
+      --surface: #eceaf3;
+      --card: #f8f7fc;
+      --text: #18171c;
+      --muted: #5c5a66;
+      --border: #d6d3e2;
+      --primary: #3b52b8;
+      --primary-text: #ffffff;
+      --pill-active: #dcd8ec;
+      --danger: #c92a42;
+      --ok: #157f5b;
+    }
+
+    body[data-theme="dark"] {
+      --bg: #121216;
+      --surface: #1c1b22;
+      --card: #23222b;
+      --text: #f3f2f7;
+      --muted: #a4a1b2;
+      --border: #353342;
+      --primary: #7c92ff;
+      --primary-text: #10121d;
+      --pill-active: #343145;
+      --danger: #ff6b81;
+      --ok: #34d399;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Roboto", system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    .appbar { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; background: var(--bg); position: sticky; top: 0; z-index: 10; }
+    .appbar h1 { font-size: 1.35rem; font-weight: 500; }
+    .icon-btn { background: transparent; border: none; color: var(--text); font-size: 1.45rem; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+
+    .main { padding: 6px 16px 28px; max-width: 540px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .hero-card { background: var(--surface); border-radius: 20px; padding: 20px 18px; display: flex; flex-direction: column; gap: 14px; }
+    .hero-title { font-size: 1.02rem; font-weight: 500; line-height: 1.35; }
+
+    .btn-primary { width: 100%; padding: 13px 18px; border: none; border-radius: 999px; background: var(--primary); color: var(--primary-text); font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-outline { width: 100%; padding: 12px 18px; border: 1.5px solid #8a8699; border-radius: 999px; background: transparent; color: var(--primary); font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+
+    .log-card { background: var(--surface); border-radius: 20px; padding: 16px; min-height: 190px; display: flex; flex-direction: column; gap: 10px; }
+    .status-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.82rem; }
+    .chip { padding: 4px 10px; border-radius: 999px; font-weight: 600; font-size: 0.75rem; background: var(--pill-active); color: var(--text); }
+    .chip.warn { background: rgba(201, 42, 66, 0.15); color: var(--danger); }
+    .chip.ok { background: rgba(21, 127, 91, 0.15); color: var(--ok); }
+
+    .log-box { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.76rem; line-height: 1.45; color: var(--muted); white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow-y: auto; }
+
+    .split-picker { display: none; flex-direction: column; gap: 6px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 10px; max-height: 160px; overflow-y: auto; }
+    .split-picker.show { display: flex; }
+    .split-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; gap: 8px; }
+    .split-row label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 30; padding: 14px; overflow-y: auto; }
+    .modal-backdrop.open { display: block; }
+    .modal-sheet { background: var(--surface); color: var(--text); border-radius: 26px; max-width: 520px; margin: 8px auto 24px; padding: 22px 18px; }
+    .modal-title { font-size: 1.35rem; font-weight: 500; margin-bottom: 14px; }
+    .section-label { font-size: 0.82rem; color: var(--primary); font-weight: 600; margin: 10px 0 8px; }
+    .theme-pills { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg); border-radius: 999px; padding: 4px; border: 1px solid var(--border); margin-bottom: 14px; }
+    .theme-btn { border: none; background: transparent; color: var(--text); padding: 8px 4px; border-radius: 999px; font-size: 0.95rem; cursor: pointer; }
+    .theme-btn.active { background: var(--pill-active); font-weight: 700; }
+
+    .setting-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 11px 2px; font-size: 0.9rem; line-height: 1.3; }
+    .switch { position: relative; display: inline-block; width: 48px; height: 28px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; inset: 0; background: var(--border); border-radius: 999px; transition: 0.2s; cursor: pointer; }
+    .slider::before { content: ""; position: absolute; width: 20px; height: 20px; left: 4px; bottom: 4px; background: var(--text); border-radius: 50%; transition: 0.2s; }
+    input:checked + .slider { background: var(--primary); }
+    input:checked + .slider::before { transform: translateX(20px); background: var(--primary-text); }
+
+    .field-box { border: 1.5px solid #8a8699; border-radius: 8px; padding: 8px 12px; margin-top: 14px; }
+    .field-box label { display: block; font-size: 0.72rem; color: var(--primary); margin-bottom: 4px; }
+    .field-box select, .field-box input { width: 100%; border: none; background: transparent; color: var(--text); font-size: 0.92rem; outline: none; }
+    .field-box select option { background: var(--surface); color: var(--text); }
+
+    .modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 18px; }
+    .link-btn { background: transparent; border: none; color: var(--primary); font-weight: 600; font-size: 0.92rem; padding: 8px 12px; cursor: pointer; }
+
+    .search-row { display: flex; align-items: center; gap: 10px; border: 1.5px solid #8a8699; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+    .search-row input { flex: 1; border: none; background: transparent; color: var(--text); font-size: 0.95rem; outline: none; }
+    .app-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--border); cursor: pointer; }
+    .app-row:last-child { border-bottom: none; }
+    .app-avatar { width: 38px; height: 38px; border-radius: 10px; background: var(--pill-active); display: grid; place-items: center; font-weight: 700; font-size: 0.85rem; color: var(--primary); flex-shrink: 0; }
+    .app-meta .name { font-size: 0.95rem; font-weight: 500; }
+    .app-meta .pkg { font-size: 0.78rem; color: var(--muted); }
+  </style>
+</head>
+<body data-theme="light">
+  <header class="appbar">
+    <h1>OPSPLIT_M</h1>
+    <button class="icon-btn" id="openSettingsBtn" title="Settings">⚙</button>
+  </header>
+
+  <main class="main">
+    <section class="hero-card">
+      <div class="hero-title">Select split APK file to merge<br />(APKS;APKM;XAPK)</div>
+      <button class="btn-primary" id="selectSplitBtn">Select split APK</button>
+      <button class="btn-outline" id="selectInstalledBtn">Select from Installed Apps</button>
+      <button class="btn-primary" id="startMergeBtn" disabled>Start Merge / Build</button>
+      <input type="file" id="splitFileInput" accept=".apks,.apkm,.xapk,.apk,.zip" hidden />
+    </section>
+
+    <section class="log-card" id="statusCard">
+      <div class="status-bar">
+        <span id="pairipStatus" class="chip">Pairip: Idle</span>
+        <span id="extStatus" class="chip">Output: .apk</span>
+      </div>
+      <div class="split-picker" id="splitPicker"></div>
+      <div class="log-box" id="logBox">Ready. Pick an installed app or select a split bundle (.apks, .apkm, .xapk).</div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-sheet">
+      <div class="modal-title">Settings</div>
+      <div class="section-label">Theme</div>
+      <div class="theme-pills">
+        <button class="theme-btn" data-theme="light" title="Light">☀</button>
+        <button class="theme-btn active" data-theme="system" title="System">☾</button>
+        <button class="theme-btn" data-theme="amoled" title="AMOLED">◐</button>
+        <button class="theme-btn" data-theme="dark" title="Dark">◑</button>
+      </div>
+
+      <div class="setting-row">
+        <span>Enable logs</span>
+        <label class="switch"><input type="checkbox" id="optLogs" checked /><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <span>Show dialog allowing selection of which splits to include</span>
+        <label class="switch"><input type="checkbox" id="optShowSplits" checked /><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <span>Automatically select splits for your device specifications</span>
+        <label class="switch"><input type="checkbox" id="optAutoSplits" checked /><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <span>Sign the APK after merging</span>
+        <label class="switch"><input type="checkbox" id="optSignAfter" /><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <span>Force merging mismatched splits (with different versionCode or package name)</span>
+        <label class="switch"><input type="checkbox" id="optForceMerge" /><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <span>Strip split attributes &amp; remove unnecessary bundle files</span>
+        <label class="switch"><input type="checkbox" id="optCleanBundle" checked /><span class="slider"></span></label>
+      </div>
+
+      <div class="field-box">
+        <label for="optExtension">Output extension</label>
+        <select id="optExtension">
+          <option value=".apk" selected>.apk (Merged APK)</option>
+          <option value=".apks">.apks (Split Bundle)</option>
+          <option value=".apkm">.apkm (APKM Bundle)</option>
+          <option value=".xapk">.xapk (XAPK Bundle)</option>
+        </select>
+      </div>
+
+      <div class="field-box">
+        <label for="optCompression">Select compression level</label>
+        <select id="optCompression">
+          <option value="Store" selected>Store (Fastest / Lowest RAM)</option>
+          <option value="Default">Default</option>
+          <option value="Maximum">Maximum</option>
+        </select>
+      </div>
+
+      <div class="field-box">
+        <label for="optSuffix">Suffix</label>
+        <input type="text" id="optSuffix" value="_opsplit_m" />
+      </div>
+
+      <div class="modal-actions">
+        <button class="link-btn" id="aboutBtn">About</button>
+        <button class="link-btn" id="closeSettingsBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="appsModal">
+    <div class="modal-sheet">
+      <div class="modal-title">Select from Installed Apps</div>
+      <div class="search-row">
+        <span>🔍</span>
+        <input type="text" id="appSearchInput" placeholder="Search apps" />
+        <span id="filterToggleBtn" title="Filter" style="cursor:pointer;">≡</span>
+      </div>
+      <div id="appsModalList"></div>
+      <div class="modal-actions">
+        <button class="link-btn" id="closeAppsBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const settingsModal = document.getElementById("settingsModal");
+    const appsModal = document.getElementById("appsModal");
+    const fileInput = document.getElementById("splitFileInput");
+    const logBox = document.getElementById("logBox");
+    const splitPicker = document.getElementById("splitPicker");
+    const pairipStatus = document.getElementById("pairipStatus");
+    const extStatus = document.getElementById("extStatus");
+    const optExtension = document.getElementById("optExtension");
+    const startMergeBtn = document.getElementById("startMergeBtn");
+
+    let currentZip = null;
+    let currentFile = null;
+    let isDirectApk = false;
+    let splitFiles = [];
+    let filterSplitsOnly = false;
+    let isBusy = false;
+
+    function log(msg) {
+      if (!document.getElementById("optLogs").checked) return;
+      const time = new Date().toLocaleTimeString([], { hour12: false });
+      logBox.textContent += `\n[${time}] ${msg}`;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function applyTheme(mode) {
+      let target = mode;
+      if (mode === "system") {
+        target = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      } else if (mode === "amoled") {
+        target = "dark";
+      }
+      document.body.setAttribute("data-theme", target);
+      document.body.style.background = mode === "amoled" ? "#000000" : "";
+      document.querySelectorAll(".theme-btn").forEach(b => b.classList.toggle("active", b.dataset.theme === mode));
+      try { localStorage.setItem("opsplit_theme", mode); } catch (_) {}
+    }
+
+    applyTheme((() => { try { return localStorage.getItem("opsplit_theme") || "light"; } catch (_) { return "light"; } })());
+    extStatus.textContent = "Output: " + optExtension.value;
+    optExtension.addEventListener("change", () => {
+      extStatus.textContent = "Output: " + optExtension.value;
+      log("Output extension: " + optExtension.value);
+    });
+
+    document.getElementById("openSettingsBtn").addEventListener("click", () => settingsModal.classList.add("open"));
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => settingsModal.classList.remove("open"));
+    document.getElementById("aboutBtn").addEventListener("click", () => alert("OPSPLIT_M (com.op.splitmerger)"));
+    document.querySelectorAll(".theme-btn").forEach(btn => btn.addEventListener("click", () => applyTheme(btn.dataset.theme)));
+
+    function renderInstalledApps(filterText = "") {
+      const listEl = document.getElementById("appsModalList");
+      listEl.innerHTML = "";
+
+      if (typeof window.AndroidBridge === "undefined") {
+        listEl.innerHTML = `<div class="app-row"><div class="app-avatar">OP</div><div class="app-meta"><div class="name">Bridge not attached</div><div class="pkg">Compile via AIDE+ Pro with MainActivity.java to list installed apps.</div></div></div>`;
+        return;
+      }
+
+      const apps = JSON.parse(window.AndroidBridge.getInstalledApps());
+      const filtered = apps.filter(a =>
+        (!filterSplitsOnly || a.isSplit) &&
+        (a.name.toLowerCase().includes(filterText) || a.packageName.toLowerCase().includes(filterText))
+      );
+
+      filtered.forEach(app => {
+        const row = document.createElement("div");
+        row.className = "app-row";
+        row.innerHTML = `
+          <div class="app-avatar">${(app.name || "?")[0].toUpperCase()}</div>
+          <div class="app-meta">
+            <div class="name">${app.name} (${app.splitCount}x)</div>
+            <div class="pkg">${app.packageName}</div>
+          </div>
+        `;
+        row.addEventListener("click", () => {
+          appsModal.classList.remove("open");
+          logBox.textContent = "";
+          log("Selected installed app: " + app.name + " [" + app.packageName + "]");
+
+          const hasPairip = window.AndroidBridge.detectPairip(app.packageName);
+          pairipStatus.textContent = hasPairip ? "Pairip: Detected" : "Pairip: Not Detected";
+          pairipStatus.className = hasPairip ? "chip warn" : "chip ok";
+          log(hasPairip ? "WARNING: Google Pairip detected!" : "No Pairip detected.");
+
+          const suffix = document.getElementById("optSuffix").value || "_opsplit_m";
+          const ext = optExtension.value;
+          const stripSig = document.getElementById("optCleanBundle").checked;
+          const outPath = window.AndroidBridge.extractInstalledApp(app.packageName, suffix, ext, stripSig);
+          log("Result: " + outPath);
+        });
+        listEl.appendChild(row);
+      });
+    }
+
+    document.getElementById("selectInstalledBtn").addEventListener("click", () => {
+      renderInstalledApps(document.getElementById("appSearchInput").value.toLowerCase());
+      appsModal.classList.add("open");
+    });
+    document.getElementById("closeAppsBtn").addEventListener("click", () => appsModal.classList.remove("open"));
+    document.getElementById("appSearchInput").addEventListener("input", e => renderInstalledApps(e.target.value.toLowerCase()));
+    document.getElementById("filterToggleBtn").addEventListener("click", () => {
+      filterSplitsOnly = !filterSplitsOnly;
+      renderInstalledApps(document.getElementById("appSearchInput").value.toLowerCase());
+    });
+
+    document.getElementById("selectSplitBtn").addEventListener("click", () => {
+      if (!isBusy) fileInput.click();
+    });
+
+    fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      isBusy = true;
+      startMergeBtn.disabled = true;
+      currentFile = file;
+      logBox.textContent = "";
+      log("Loaded: " + file.name + " (" + (file.size / 1048576).toFixed(2) + " MB)");
+
+      try {
+        currentZip = await JSZip.loadAsync(file);
+        isDirectApk = Boolean(currentZip.files["AndroidManifest.xml"]);
+        splitFiles = isDirectApk ? [file.name] : Object.keys(currentZip.files).filter(n => n.toLowerCase().endsWith(".apk"));
+        splitFiles.sort((a, b) => (a.includes("base") ? -1 : b.includes("base") ? 1 : 0));
+        log("Splits found: " + splitFiles.length);
+
+        const keys = Object.keys(currentZip.files);
+        const foundPairip = keys.some(k => k.toLowerCase().includes("pairip") || k.endsWith("libpairipcore.so"));
+        pairipStatus.textContent = foundPairip ? "Pairip: Detected" : "Pairip: Not Detected";
+        pairipStatus.className = foundPairip ? "chip warn" : "chip ok";
+
+        splitPicker.innerHTML = "";
+        splitFiles.forEach((name, idx) => {
+          const row = document.createElement("div");
+          row.className = "split-row";
+          row.innerHTML = `<label><input type="checkbox" class="chk-split" value="${name}" checked ${idx === 0 ? "disabled" : ""} /><span>${name}</span></label>`;
+          splitPicker.appendChild(row);
+        });
+        splitPicker.classList.toggle("show", document.getElementById("optShowSplits").checked && splitFiles.length > 0);
+        startMergeBtn.disabled = false;
+      } catch (err) {
+        log("Error: " + err.message);
+      } finally {
+        isBusy = false;
+      }
+    });
+
+    startMergeBtn.addEventListener("click", async () => {
+      if (!currentZip || !currentFile || isBusy) return;
+      isBusy = true;
+      startMergeBtn.disabled = true;
+
+      try {
+        const outExt = optExtension.value;
+        const suffix = document.getElementById("optSuffix").value || "_opsplit_m";
+        const cleanBundle = document.getElementById("optCleanBundle").checked;
+        const selected = Array.from(document.querySelectorAll(".chk-split:checked")).map(c => c.value);
+        const outZip = new JSZip();
+        const isSig = p => /^META-INF\/.*\.(RSA|DSA|EC|SF|MF)$/i.test(p);
+
+        if (outExt === ".apk") {
+          const sources = isDirectApk ? ["__DIRECT__"] : selected;
+          for (let i = 0; i < sources.length; i++) {
+            let inner = sources[i] === "__DIRECT__" ? currentZip : await JSZip.loadAsync(await currentZip.files[sources[i]].async("arraybuffer"));
+            for (const [p, entry] of Object.entries(inner.files)) {
+              if (entry.dir) continue;
+              if (cleanBundle && isSig(p)) continue;
+              if (i > 0 && (p === "AndroidManifest.xml" || p === "resources.arsc")) continue;
+              const store = p === "resources.arsc" || p.endsWith(".so");
+              outZip.file(p, await entry.async("uint8array"), { compression: store ? "STORE" : "DEFLATE" });
+            }
+            inner = null;
+          }
+        } else {
+          for (const [p, entry] of Object.entries(currentZip.files)) {
+            if (entry.dir) continue;
+            if (cleanBundle && isSig(p)) continue;
+            if (p.toLowerCase().endsWith(".apk") && !selected.includes(p)) continue;
+            outZip.file(p, await entry.async("uint8array"));
+          }
+        }
+
+        const outName = currentFile.name.replace(/\.[^/.]+$/, "") + suffix + outExt;
+        const blob = await outZip.generateAsync({ type: "blob" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = outName;
+        a.click();
+        log("Exported: " + outName);
+      } catch (err) {
+        log("Build error: " + err.message);
+      } finally {
+        isBusy = false;
+        startMergeBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
